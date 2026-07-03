@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DevHandy — Elite Developer Tools Workspace</title>
+    <!-- Import Google Fonts for Space Grotesk, Inter, and JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Link Tailwind CSS configured in our Vite project -->
+    <link rel="stylesheet" href="/src/index.css" />
+
+    <!-- PyScript WASM engine configuration -->
+    <link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css" />
+    <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
+
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Load our separated tools metadata -->
+    <script src="/src/tools-metadata.js"></script>
+
+    <style>
+      body {
+        font-family: 'Inter', sans-serif;
+        background-color: #FAFAFA;
+      }
+      .font-display {
+        font-family: 'Space Grotesk', sans-serif;
+      }
+      .font-code {
+        font-family: 'JetBrains Mono', monospace;
+      }
+      /* Clean subtle custom scrollbars */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #E5E7EB;
+        border-radius: 3px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #D1D5DB;
+      }
+    </style>
+  </head>
+  <body class="text-[#1F2937] antialiased overflow-hidden bg-[#FAFAFA]">
+
+    <!-- Loading Screen (Fades out once PyScript fires on_py_loaded) -->
+    <div id="loading-screen" class="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center transition-all duration-700 ease-in-out opacity-100">
+      <div class="text-center space-y-6 max-w-md p-6">
+        <div class="inline-flex items-center gap-3">
+          <div class="w-12 h-12 bg-black rounded-lg flex items-center justify-center shadow-md animate-pulse">
+            <div class="w-5 h-5 border-2 border-white rounded-sm rotate-45"></div>
+          </div>
+          <div class="text-left">
+            <h1 class="text-2xl font-bold text-gray-900 font-display tracking-tight">DevHandy</h1>
+            <span class="text-[10px] text-slate-500 font-code font-medium uppercase tracking-widest">WASM Python Engine</span>
+          </div>
+        </div>
+        <div class="space-y-3">
+          <!-- Premium modern spinner -->
+          <div class="w-10 h-10 border-4 border-slate-100 border-t-slate-900 rounded-full animate-spin mx-auto"></div>
+          <p class="text-xs font-semibold text-slate-500 font-code animate-pulse" id="loading-status">
+            Initializing Python WASM environment...
+          </p>
+        </div>
+        <p class="text-[11px] text-slate-400">
+          Natively executing calculations inside your secure browser sandbox.
+        </p>
+      </div>
+    </div>
+
+    <!-- Main Workspace Layout -->
+    <div class="flex h-screen w-screen overflow-hidden">
+
+      <!-- LEFT SIDEBAR: Navigating 52 Developer Tools -->
+      <aside class="w-64 h-full border-r border-[#E5E7EB] bg-white flex flex-col flex-shrink-0 z-10">
+        
+        <!-- Header Brand Badge -->
+        <div class="p-5 border-b border-[#E5E7EB] flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 bg-black rounded-lg flex items-center justify-center shadow-sm">
+              <div class="w-3.5 h-3.5 border-2 border-white rounded-sm rotate-45"></div>
+            </div>
+            <div>
+              <h1 class="text-base font-bold text-slate-900 font-display tracking-tight leading-none">DevHandy</h1>
+              <span class="text-[9px] text-slate-400 font-code">v2.4.0 • Pro Polish</span>
+            </div>
+          </div>
+          <div class="px-1.5 py-0.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-500 font-code font-bold">52 Tools</span>
+          </div>
+        </div>
+
+        <!-- Tool Search Input -->
+        <div class="p-4 border-b border-slate-100">
+          <div class="relative">
+            <input 
+              type="text" 
+              id="search-input" 
+              oninput="handleSearch(this.value)" 
+              placeholder="Search 50+ tools... (⌘+K)" 
+              class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-[#E5E7EB] rounded-md text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-100 focus:border-slate-400 transition-all" 
+            />
+            <span class="absolute left-3 top-2.5 text-slate-400">
+              <i data-lucide="search" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+        </div>
+
+        <!-- Scrollable Category List -->
+        <nav class="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar" id="sidebar-tools-list">
+          <!-- Dynamically populated via tools metadata -->
+        </nav>
+
+        <!-- System Status Bar -->
+        <div class="p-4 border-t border-[#E5E7EB] bg-slate-50/50 flex items-center justify-between text-[10px] text-slate-500 font-code">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+            <span class="font-medium text-slate-700" id="status-text">Engine: Booting</span>
+          </div>
+          <div class="text-slate-400" id="system-time">UTC 00:00</div>
+        </div>
+      </aside>
+
+      <!-- RIGHT WORKSPACE: Interactive Editor & Execution Area -->
+      <main class="flex-1 h-full bg-[#FAFAFA] flex flex-col overflow-hidden">
+        
+        <!-- Workspace Header Banner -->
+        <header class="h-16 border-b border-[#E5E7EB] bg-white flex items-center justify-between px-8 flex-shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-slate-800 font-display">Workspace Control</span>
+          </div>
+          
+          <div class="flex items-center gap-2.5">
+            <button 
+              onclick="loadSampleData()" 
+              class="px-3.5 py-1.5 bg-white border border-[#E5E7EB] hover:bg-slate-50 hover:border-slate-300 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer"
+            >
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              Load Sample
+            </button>
+            <button 
+              onclick="clearAllInputs()" 
+              class="px-3.5 py-1.5 bg-white border border-rose-200 hover:bg-rose-50/50 rounded-md text-xs font-semibold text-rose-600 hover:text-rose-700 transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer"
+            >
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              Clear
+            </button>
+            <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-orange-400 to-rose-400 border border-white shadow-sm ml-1.5"></div>
+          </div>
+        </header>
+
+        <!-- Dynamic Tool Workspace Area -->
+        <div class="flex-1 overflow-y-auto p-8 space-y-6">
+          
+          <!-- Tool Header Title & Description Section -->
+          <div class="border-b border-[#E5E7EB] pb-5">
+            <div class="flex items-center gap-2 mb-2">
+              <span id="active-tool-category" class="px-2 py-0.5 bg-slate-100 text-[#64748B] text-[10px] font-bold rounded border border-slate-200 uppercase tracking-widest">
+                Formatting & Beautifiers
+              </span>
+            </div>
+            <h2 id="active-tool-name" class="text-2xl font-bold text-[#1F2937] tracking-tight">
+              JSON Formatter
+            </h2>
+            <p id="active-tool-desc" class="text-slate-500 text-sm mt-1 leading-relaxed">
+              Format, validate, and minify raw JSON string layouts perfectly.
+            </p>
+          </div>
+
+          <!-- Dual Input / Options Layout Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- INPUT PANEL -->
+            <div class="flex flex-col border border-[#E5E7EB] bg-white rounded-xl shadow-sm overflow-hidden">
+              <div class="px-4 py-2.5 bg-slate-50 border-b border-[#E5E7EB] flex items-center justify-between">
+                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-code">Input Source</span>
+                <span class="text-[11px] text-slate-400 font-mono" id="char-counter">0 characters</span>
+              </div>
+              
+              <textarea 
+                id="input-area" 
+                oninput="updateCharCount(); triggerAutoRun()"
+                placeholder="Enter raw input code or payload here..." 
+                spellcheck="false"
+                class="w-full h-96 p-4 font-mono text-xs resize-y focus:outline-none leading-relaxed text-slate-800 bg-transparent border-0 outline-none focus:ring-0"
+              ></textarea>
+
+              <!-- Secondary Input Parameter (Hidden conditionally based on Tool Metadata) -->
+              <div id="secondary-input-container" class="hidden p-4 border-t border-[#E5E7EB] bg-slate-50/40 space-y-2">
+                <label id="secondary-input-label" class="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-code">
+                  Parameter B
+                </label>
+                <textarea 
+                  id="input-area-2" 
+                  oninput="triggerAutoRun()"
+                  placeholder="Enter parameter..." 
+                  spellcheck="false"
+                  class="w-full h-16 p-3 font-mono text-xs text-slate-800 bg-white border border-[#E5E7EB] rounded-md focus:outline-none focus:ring-2 focus:ring-slate-100 transition-all resize-y"
+                ></textarea>
+              </div>
+
+              <!-- Configuration Option Bar -->
+              <div class="px-4 py-3 bg-slate-50 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-4">
+                <!-- Dropdown Option Selector -->
+                <div id="tool-options-container" class="flex items-center gap-2">
+                  <span id="tool-option-label" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-code">Indentation:</span>
+                  <select 
+                    id="tool-option-select" 
+                    onchange="triggerAutoRun()"
+                    class="bg-white border border-[#E5E7EB] text-slate-700 text-xs font-medium font-mono rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-slate-100 transition-all cursor-pointer"
+                  >
+                    <!-- Options populated dynamically -->
+                  </select>
+                </div>
+
+                <!-- Executable Action Panel -->
+                <div class="flex items-center gap-4.5 ml-auto">
+                  <!-- Auto Execute Toggle -->
+                  <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input type="checkbox" id="auto-execute-toggle" checked class="sr-only peer">
+                    <div class="relative w-8 h-4.5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-slate-900"></div>
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-code">Auto-Run</span>
+                  </label>
+
+                  <!-- Execute Button -->
+                  <button 
+                    onclick="runToolEngine()" 
+                    id="execute-btn"
+                    disabled
+                    class="px-4 py-1.5 bg-slate-200 cursor-not-allowed rounded-md text-xs font-semibold text-white shadow-sm flex items-center gap-1.5 transition-all"
+                  >
+                    <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                    Run
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- OUTPUT PANEL -->
+            <div class="flex flex-col border border-[#E5E7EB] bg-white rounded-xl shadow-sm overflow-hidden">
+              <div class="px-4 py-2.5 bg-slate-50 border-b border-[#E5E7EB] flex items-center justify-between">
+                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-code">Output Result</span>
+                
+                <div class="flex items-center gap-4">
+                  <span class="text-[11px] text-slate-400 font-mono" id="execution-time">
+                    Engine ready
+                  </span>
+                  
+                  <button 
+                    onclick="copyOutputToClipboard()" 
+                    id="copy-btn"
+                    class="flex items-center gap-1 text-slate-500 hover:text-slate-900 transition-colors font-semibold cursor-pointer"
+                  >
+                    <i data-lucide="clipboard" id="copy-icon" class="w-3.5 h-3.5"></i>
+                    <span id="copy-text" class="text-[11px] font-bold uppercase tracking-wider">Copy</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Output Text Area Block (High Contrast Light Code Terminal vibe) -->
+              <textarea 
+                id="output-area" 
+                readonly 
+                placeholder="Output results will render here..." 
+                class="w-full h-96 p-4 font-mono text-xs text-indigo-600 bg-slate-50/30 overflow-auto whitespace-pre leading-relaxed border-0 outline-none focus:ring-0 resize-none"
+              ></textarea>
+            </div>
+
+          </div>
+
+          <!-- Rendered HTML Markdown Preview Container (Conditional, below execution area for Markdown-to-HTML tool) -->
+          <div id="html-preview-container" class="hidden">
+            <div class="bg-white border border-[#E5E7EB] rounded-xl p-6 shadow-sm">
+              <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider font-code mb-3 flex items-center gap-1.5">
+                <i data-lucide="eye" class="w-4 h-4 text-slate-400"></i>
+                Live Rendered HTML Preview
+              </h3>
+              <div id="html-preview" class="border border-slate-100 rounded-xl p-4 bg-slate-50/30 max-h-60 overflow-y-auto text-sm text-slate-700 leading-relaxed">
+                <!-- Live preview inserted here -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Footer Status Bar -->
+          <div class="mt-8 flex items-center justify-between text-xs text-slate-400 font-code border-t border-[#E5E7EB] pt-4 shrink-0">
+            <div class="flex items-center gap-4">
+              <span class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                PyScript Runtime: Ready (Python 3.11.2)
+              </span>
+              <span class="text-slate-300">|</span>
+              <span id="system-time">UTC 00:00</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span>UTF-8</span>
+              <span>Spaces: 4</span>
+              <span class="text-slate-300">|</span>
+              <span class="hover:text-slate-600 cursor-pointer">DevHandy Workspace</span>
+            </div>
+          </div>
+
+        </div>
+
+      </main>
+
+    </div>
+
+    <!-- Hidden PyScript Runner element -->
+    <script type="py" src="/src/tools.py"></script>
+
+    <!-- UI/UX Engine Controller -->
+    <script>
+      let activeToolId = 'json-formatter';
+
+      // PyScript trigger once parsed and loaded
+      window.on_py_loaded = function() {
+        console.log("DevHandy Python WASM Engine initialized successfully!");
+        
+        // Hide loader with a smooth transition
+        const loader = document.getElementById('loading-screen');
+        if (loader) {
+          loader.classList.add('opacity-0');
+          setTimeout(() => {
+            loader.style.display = 'none';
+          }, 700);
+        }
+
+        // Enable execution controls
+        const btn = document.getElementById('execute-btn');
+        btn.disabled = false;
+        btn.classList.remove('bg-slate-200', 'cursor-not-allowed');
+        btn.classList.add('bg-slate-900', 'hover:bg-black', 'cursor-pointer', 'active:scale-[0.98]');
+
+        // Update active status indicator
+        document.getElementById('status-text').innerText = 'Engine: Python WASM Live';
+        document.getElementById('status-text').classList.add('text-emerald-600');
+
+        // Force run default tool to seed the view
+        runToolEngine();
+      };
+
+      // Initialization Lifecycle
+      window.addEventListener('DOMContentLoaded', () => {
+        // Hydrate the tool list in left sidebar
+        renderSidebarCategories();
+
+        // Load default tool view (JSON Formatter)
+        loadTool(activeToolId);
+
+        // Update timestamp helper
+        updateSystemTime();
+        setInterval(updateSystemTime, 1000);
+
+        // Initialize Lucide Icons
+        lucide.createIcons();
+      });
+
+      // Render categories and tools into the Sidebar list
+      function renderSidebarCategories() {
+        const listContainer = document.getElementById('sidebar-tools-list');
+        listContainer.innerHTML = '';
+
+        // Group metadata list by categories
+        const categories = {};
+        for (const [id, metadata] of Object.entries(window.DEVHANDY_TOOLS)) {
+          if (!categories[metadata.category]) {
+            categories[metadata.category] = [];
+          }
+          categories[metadata.category].push({ id, ...metadata });
+        }
+
+        // Render each category with standard accordion containers
+        Object.entries(categories).forEach(([categoryName, toolList], index) => {
+          const catId = `cat-${index}`;
+          const catContainer = document.createElement('div');
+          catContainer.className = 'category-container space-y-1.5';
+          catContainer.dataset.category = categoryName;
+
+          // Category accordion header button
+          const isFirst = index === 0;
+          catContainer.innerHTML = `
+            <button 
+              onclick="toggleCategory('${catId}')" 
+              class="w-full flex items-center justify-between text-[10px] font-bold text-slate-400 hover:text-slate-900 uppercase tracking-[0.15em] py-2 text-left transition-colors"
+            >
+              <span class="flex items-center gap-1.5">
+                <i data-lucide="folder" class="w-3.5 h-3.5 text-slate-300"></i>
+                ${categoryName}
+              </span>
+              <span class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 bg-slate-50 border border-slate-100 rounded text-[9px] text-slate-500 font-medium">${toolList.length}</span>
+                <i data-lucide="chevron-right" id="chevron-${catId}" class="w-3.5 h-3.5 transform transition-transform duration-200 ${isFirst ? 'rotate-90 text-slate-600' : 'text-slate-300'}"></i>
+              </span>
+            </button>
+            <div id="${catId}" class="tools-sublist pl-2 border-l border-slate-100 space-y-1 ${isFirst ? '' : 'hidden'}"></div>
+          `;
+
+          const sublistContainer = catContainer.querySelector('.tools-sublist');
+          
+          // Render individual tools under category
+          toolList.forEach(tool => {
+            const toolItem = document.createElement('button');
+            toolItem.className = `tool-item w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left rounded-md font-medium transition-all ${tool.id === activeToolId ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`;
+            toolItem.dataset.id = tool.id;
+            toolItem.dataset.name = tool.name;
+            toolItem.dataset.desc = tool.desc;
+            toolItem.onclick = () => loadTool(tool.id);
+            toolItem.innerHTML = `
+              <i data-lucide="terminal" class="w-3.5 h-3.5 opacity-60 flex-shrink-0"></i>
+              <span class="truncate">${tool.name}</span>
+            `;
+            sublistContainer.appendChild(toolItem);
+          });
+
+          listContainer.appendChild(catContainer);
+        });
+      }
+
+      // Toggle category folder expansion
+      function toggleCategory(catId) {
+        const sublist = document.getElementById(catId);
+        const chevron = document.getElementById(`chevron-${catId}`);
+        if (sublist.classList.contains('hidden')) {
+          sublist.classList.remove('hidden');
+          chevron.style.transform = 'rotate(90deg)';
+          chevron.classList.add('text-gray-600');
+        } else {
+          sublist.classList.add('hidden');
+          chevron.style.transform = 'rotate(0deg)';
+          chevron.classList.remove('text-gray-600');
+        }
+      }
+
+      // Load specific tool configurations into the Workspace panels
+      function loadTool(toolId) {
+        activeToolId = toolId;
+        const tool = window.DEVHANDY_TOOLS[toolId];
+        if (!tool) return;
+
+        // Update workspace headings
+        document.getElementById('active-tool-category').innerText = tool.category;
+        document.getElementById('active-tool-name').innerText = tool.name;
+        document.getElementById('active-tool-desc').innerText = tool.desc;
+
+        // Reset sidebar selection styles
+        document.querySelectorAll('.tool-item').forEach(item => {
+          if (item.dataset.id === toolId) {
+            item.className = 'tool-item w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left rounded-md font-medium bg-slate-900 text-white shadow-sm transition-all';
+          } else {
+            item.className = 'tool-item w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left rounded-md font-medium text-slate-600 hover:bg-slate-50 transition-all';
+          }
+        });
+
+        // Set up parameters and placeholders
+        const input1 = document.getElementById('input-area');
+        input1.value = tool.placeholder1;
+        input1.placeholder = "Enter input data...";
+
+        // Handle Secondary input area (if required)
+        const secondaryContainer = document.getElementById('secondary-input-container');
+        const input2 = document.getElementById('input-area-2');
+        if (tool.placeholder2 !== undefined && tool.placeholder2 !== '') {
+          secondaryContainer.classList.remove('hidden');
+          input2.value = tool.placeholder2;
+          document.getElementById('secondary-input-label').innerText = tool.placeholder2Label || 'Parameter B';
+        } else {
+          secondaryContainer.classList.add('hidden');
+          input2.value = '';
+        }
+
+        // Render dynamic dropdown option selector
+        const optionContainer = document.getElementById('tool-options-container');
+        const select = document.getElementById('tool-option-select');
+        if (tool.options && tool.options.length > 0) {
+          optionContainer.classList.remove('hidden');
+          document.getElementById('tool-option-label').innerText = tool.optionLabel + ':';
+          select.innerHTML = '';
+          tool.options.forEach(opt => {
+            const el = document.createElement('option');
+            el.value = opt;
+            el.innerText = opt;
+            select.appendChild(el);
+          });
+        } else {
+          optionContainer.classList.add('hidden');
+          select.innerHTML = '';
+        }
+
+        // Handle HTML live preview container visibility
+        const markdownPreview = document.getElementById('html-preview-container');
+        if (toolId === 'markdown-to-html') {
+          markdownPreview.classList.remove('hidden');
+        } else {
+          markdownPreview.classList.add('hidden');
+        }
+
+        // Reset results and counters
+        document.getElementById('output-area').value = '';
+        updateCharCount();
+
+        // Auto-run if PyScript already booted
+        if (window.py_dispatch) {
+          runToolEngine();
+        }
+
+        lucide.createIcons();
+      }
+
+      // Execute Python engine dispatcher for active tool
+      function runToolEngine() {
+        if (!window.py_dispatch) {
+          console.warn("Python engine is still initializing!");
+          return;
+        }
+
+        const t0 = performance.now();
+        const v1 = document.getElementById('input-area').value;
+        const v2 = document.getElementById('input-area-2').value;
+        const opt = document.getElementById('tool-option-select').value;
+
+        // Invoke the local PyScript WASM module
+        const result = window.py_dispatch(activeToolId, v1, v2, opt);
+        
+        // Populate output result
+        document.getElementById('output-area').value = result;
+
+        // Render live preview for Markdown tool
+        if (activeToolId === 'markdown-to-html') {
+          document.getElementById('html-preview').innerHTML = result;
+        }
+
+        // Compute performance execution speed
+        const t1 = performance.now();
+        const elapsed = (t1 - t0).toFixed(1);
+        document.getElementById('execution-time').innerText = `Executed in ${elapsed}ms`;
+      }
+
+      // Check whether Auto-run is turned on, and execute instantly on keyup
+      function triggerAutoRun() {
+        const autoRunOn = document.getElementById('auto-execute-toggle').checked;
+        if (autoRunOn && window.py_dispatch) {
+          runToolEngine();
+        }
+      }
+
+      // Filter tools list via Search query in the sidebar
+      function handleSearch(query) {
+        const q = query.toLowerCase().trim();
+        const categoryContainers = document.querySelectorAll('.category-container');
+
+        categoryContainers.forEach(container => {
+          const categoryName = container.dataset.category.toLowerCase();
+          const toolItems = container.querySelectorAll('.tool-item');
+          let matchedCount = 0;
+
+          toolItems.forEach(item => {
+            const toolName = item.dataset.name.toLowerCase();
+            const toolDesc = item.dataset.desc.toLowerCase();
+            
+            if (toolName.includes(q) || toolDesc.includes(q) || categoryName.includes(q)) {
+              item.style.display = 'flex';
+              matchedCount++;
+            } else {
+              item.style.display = 'none';
+            }
+          });
+
+          // Show category header ONLY if it contains matched tools
+          if (matchedCount > 0 || q === '') {
+            container.style.display = 'block';
+            
+            // Auto expand if actively typing search terms
+            if (q !== '') {
+              const sublist = container.querySelector('.tools-sublist');
+              sublist.classList.remove('hidden');
+              const chevron = container.querySelector('.chevron-icon');
+              if (chevron) {
+                chevron.style.transform = 'rotate(90deg)';
+                chevron.classList.add('text-gray-600');
+              }
+            }
+          } else {
+            container.style.display = 'none';
+          }
+        });
+      }
+
+      // Load specific preset test data from current tool's metadata
+      function loadSampleData() {
+        const tool = window.DEVHANDY_TOOLS[activeToolId];
+        if (tool) {
+          document.getElementById('input-area').value = tool.placeholder1;
+          if (tool.placeholder2 !== undefined) {
+            document.getElementById('input-area-2').value = tool.placeholder2;
+          }
+          updateCharCount();
+          runToolEngine();
+        }
+      }
+
+      // Clean the active tool workspace panels
+      function clearAllInputs() {
+        document.getElementById('input-area').value = '';
+        document.getElementById('input-area-2').value = '';
+        document.getElementById('output-area').value = '';
+        if (activeToolId === 'markdown-to-html') {
+          document.getElementById('html-preview').innerHTML = '';
+        }
+        updateCharCount();
+      }
+
+      // Keep track of characters typed
+      function updateCharCount() {
+        const len = document.getElementById('input-area').value.length;
+        document.getElementById('char-counter').innerText = `${len.toLocaleString()} characters`;
+      }
+
+      // Copy computed output directly to system Clipboard
+      function copyOutputToClipboard() {
+        const output = document.getElementById('output-area').value;
+        if (!output) return;
+
+        navigator.clipboard.writeText(output).then(() => {
+          // Provide interactive visual feedback on button
+          const copyBtn = document.getElementById('copy-btn');
+          const copyIcon = document.getElementById('copy-icon');
+          const copyText = document.getElementById('copy-text');
+
+          copyBtn.classList.remove('text-slate-500', 'hover:text-slate-900');
+          copyBtn.classList.add('text-emerald-600');
+          copyText.innerText = 'Copied!';
+          copyIcon.setAttribute('data-lucide', 'check');
+          lucide.createIcons();
+
+          setTimeout(() => {
+            copyBtn.classList.remove('text-emerald-600');
+            copyBtn.classList.add('text-slate-500', 'hover:text-slate-900');
+            copyText.innerText = 'Copy';
+            copyIcon.setAttribute('data-lucide', 'clipboard');
+            lucide.createIcons();
+          }, 2000);
+        });
+      }
+
+      // Keep live digital clock precise
+      function updateSystemTime() {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const hh = pad(now.getUTCHours());
+        const mm = pad(now.getUTCMinutes());
+        const ss = pad(now.getUTCSeconds());
+        document.getElementById('system-time').innerText = `UTC ${hh}:${mm}:${ss}`;
+      }
+    </script>
+  </body>
+</html>

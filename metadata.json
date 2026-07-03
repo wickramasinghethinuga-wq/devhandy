@@ -1,0 +1,6 @@
+{
+  "name": "DevHandy",
+  "description": "A massive production-ready Single-Page Web Application featuring 52+ Developer Tools, powered by PyScript (Python inside the browser) and Tailwind CSS with a clean, high-contrast Light Version dashboard UI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
